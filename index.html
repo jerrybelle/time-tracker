@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pomo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pomo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<style>
+:root{--bg:#fff;--fg:#000;--mute:#555;--line:#000}
+@media (prefers-color-scheme:dark){:root:not(.eink){--bg:#000;--fg:#fff;--mute:#aaa;--line:#fff}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center}
+main{width:100%;max-width:560px;flex:1;padding:24px 16px 96px;padding-top:max(24px,env(safe-area-inset-top))}
+[hidden]{display:none!important}
+h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;margin:28px 0 8px;color:var(--mute)}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--line);border-radius:0;padding:10px 12px;min-height:46px}
+select,input,textarea{width:100%;border-width:0 0 2px 0;padding-left:0;padding-right:0}
+textarea{border-width:2px;padding:10px;resize:vertical}
+button{cursor:pointer;touch-action:manipulation}
+button.p{background:var(--fg);color:var(--bg)}
+button.l{border:0;padding:6px 8px;min-height:40px;text-decoration:underline}
+button:disabled{opacity:.35}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.row>.s{flex:0 0 auto}
+.mute{color:var(--mute);font-size:14px}
+#mode{text-align:center;font-size:13px;letter-spacing:.2em;text-transform:uppercase;margin-top:12px}
+#time{text-align:center;font-weight:200;font-size:clamp(76px,24vw,140px);line-height:1.05;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+#bar{height:4px;border:1px solid var(--line);margin:0 0 6px}
+#bar i{display:block;height:100%;width:0;background:var(--fg)}
+#today{text-align:center;margin:8px 0 22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chips button{min-height:38px;padding:4px 12px;border-width:1px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bg);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav div{display:flex;width:100%;max-width:560px}
+nav button{flex:1;border:0;min-height:56px;font-size:15px;letter-spacing:.04em}
+nav button[aria-current=true]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px;font-weight:700}
+details{border-bottom:1px solid var(--line)}
+summary{display:flex;gap:10px;align-items:baseline;padding:12px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary b{flex:1;font-weight:600}
+.t{display:flex;align-items:center;gap:6px;padding:2px 0}
+.t .n{flex:1;overflow-wrap:anywhere}
+.t.d .n{text-decoration:line-through;color:var(--mute)}
+.t button{min-height:40px}
+.box{width:40px;padding:0;font-size:20px;border:0}
+.sum{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.sum.k{padding-left:16px;color:var(--mute);font-size:15px}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0}
+.setrow input[type=number]{width:84px;text-align:right}
+.setrow input[type=checkbox]{width:28px;height:28px;min-height:0}
+#msg{min-height:22px;margin-top:10px;font-size:14px}
+.eink *{transition:none!important;animation:none!important}
+</style>
+</head>
+<body>
+<main>
+  <!-- TIMER -->
+  <section id="v-timer">
+    <div id="mode"></div>
+    <div id="time">25:00</div>
+    <div id="bar"><i></i></div>
+    <div id="today" class="mute"></div>
+    <div id="pick">
+      <select id="selP" aria-label="Project"></select>
+      <select id="selT" aria-label="Task"></select>
+    </div>
+    <div id="brk" hidden>
+      <h2>Break activity</h2>
+      <input id="blabel" placeholder="Name this break (e.g. stretch)" maxlength="60" autocomplete="off">
+      <div class="chips" id="bchips"></div>
+    </div>
+    <div class="row" id="ctl" style="margin-top:22px"></div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section id="v-proj" hidden>
+    <h2>Projects <span id="pcount"></span></h2>
+    <div id="plist"></div>
+    <form data-f="addproj" class="row" style="margin-top:18px">
+      <input name="n" placeholder="New project" maxlength="40" autocomplete="off">
+      <button class="s p">Add</button>
+    </form>
+  </section>
+
+  <!-- LOG -->
+  <section id="v-log" hidden>
+    <div class="row" id="rng" style="margin-top:6px"></div>
+    <div id="rep"></div>
+  </section>
+
+  <!-- MORE -->
+  <section id="v-more" hidden>
+    <h2>Timer</h2>
+    <div class="setrow"><label for="s-work">Focus (min)</label><input id="s-work" type="number" min="1" max="120" data-s="work"></div>
+    <div class="setrow"><label for="s-brk">Short break (min)</label><input id="s-brk" type="number" min="1" max="60" data-s="brk"></div>
+    <div class="setrow"><label for="s-long">Long break (min)</label><input id="s-long" type="number" min="1" max="90" data-s="long"></div>
+    <div class="setrow"><label for="s-every">Long break every N focus</label><input id="s-every" type="number" min="2" max="12" data-s="every"></div>
+    <div class="setrow"><label for="s-sound">Sound at end of sessions</label><input id="s-sound" type="checkbox" data-s="sound"></div>
+    <div class="setrow"><label for="s-eink">E-ink mode (minutes only, black &amp; white)</label><input id="s-eink" type="checkbox" data-s="eink"></div>
+    <div class="row" style="margin-top:8px"><button data-a="test">Test sound</button></div>
+    <h2>Break ideas (comma separated)</h2>
+    <textarea id="s-breaks" rows="3" data-s="breaks"></textarea>
+
+    <h2>Sync between devices</h2>
+    <p class="mute" style="margin-top:0">No account, no server. Export a file on one device, import it on the others &mdash; data is merged, nothing is overwritten blindly. Keep the file in iCloud Drive / Google Drive / Syncthing to make it quick.</p>
+    <div class="row"><button class="p" data-a="export">Export</button><button data-a="import">Import &amp; merge</button></div>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+    <div class="row" style="margin-top:10px"><button data-a="copy">Copy sync text</button><button data-a="paste">Paste &amp; merge</button></div>
+    <div id="msg" role="status"></div>
+    <div class="mute" id="lastexp"></div>
+
+    <h2>Data</h2>
+    <div class="row"><button data-a="wipe">Erase everything on this device</button></div>
+    <p class="mute">Works offline once installed. Keep this app open (screen on) when you want the end-of-session sound; phones pause web pages in the background, and the iPhone silent switch mutes the sound.</p>
+  </section>
+</main>
+<nav><div>
+  <button data-tab="timer" aria-current="true">Timer</button>
+  <button data-tab="proj">Projects</button>
+  <button data-tab="log">Log</button>
+  <button data-tab="more">More</button>
+</div></nav>
+
+<script>
+(()=>{
+'use strict';
+const $=(q,r=document)=>r.querySelector(q);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const now=()=>Date.now();
+const LIM_P=12, LIM_T=25;
+const DEF_BREAKS=['Stretch','Water','Walk','Eyes off screen','Breathe','Tea'];
+const KD='pomo.data.v1', KT='pomo.timer.v1';
+
+/* ---------- data ---------- */
+function blank(){return{projects:[],tasks:[],sessions:[],settings:{u:0,v:{work:25,brk:5,long:15,every:4,sound:true,eink:false,breaks:DEF_BREAKS.join(', ')}}}}
+function load(k,fb){try{const x=JSON.parse(localStorage.getItem(k));return x||fb}catch(e){return fb}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let D=Object.assign(blank(),load(KD,{}));
+D.settings.v=Object.assign(blank().settings.v,D.settings.v);
+let T=Object.assign({mode:'idle',start:0,end:0,dur:0,pid:'',tid:'',label:'',paused:null,cycle:0,long:false},load(KT,{}));
+const saveD=()=>save(KD,D), saveT=()=>save(KT,T);
+const S=()=>D.settings.v;
+const live=a=>a.filter(x=>!x.x);
+const projects=()=>live(D.projects).sort((a,b)=>a.c-b.c);
+const tasksOf=pid=>live(D.tasks).filter(t=>t.p===pid).sort((a,b)=>a.c-b.c);
+const find=(a,id)=>a.find(x=>x.id===id);
+const pname=id=>{const p=find(D.projects,id);return p?p.n+(p.x?' (deleted)':''):'No project'};
+const tname=id=>{const t=find(D.tasks,id);return t?t.n+(t.x?' (deleted)':''):''};
+
+function mergeIn(inc){
+  let ch=0;
+  for(const k of ['projects','tasks','sessions']){
+    const map=new Map(D[k].map(x=>[x.id,x]));
+    for(const x of (inc[k]||[])){const o=map.get(x.id);if(!o||(x.u||0)>(o.u||0)){map.set(x.id,x);ch++}}
+    D[k]=[...map.values()];
+  }
+  if(inc.settings&&(inc.settings.u||0)>D.settings.u){D.settings=inc.settings;D.settings.v=Object.assign(blank().settings.v,D.settings.v);ch++}
+  saveD();return ch;
+}
+
+/* ---------- format ---------- */
+const hm=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.round((sec%3600)/60);return h?`${h}h ${String(m).padStart(2,'0')}m`:`${m}m`};
+const clock=sec=>`${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+
+/* ---------- sound ---------- */
+let ac=null;
+function unlock(){try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C()}if(ac&&ac.state!=='running')ac.resume()}catch(e){}}
+function chime(kind){
+  if(!S().sound)return;unlock();if(!ac)return;
+  const seq=kind==='work'?[[784,0],[988,.38],[1319,.76],[784,1.5],[988,1.88],[1319,2.26]]:[[1319,0],[988,.4],[784,.8]];
+  const t0=ac.currentTime+.05;
+  for(const [f,d] of seq){
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);
+    g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.45,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.55);
+    o.start(t0+d);o.stop(t0+d+.6);
+  }
+}
+let lock=null;
+async function wake(on){try{if(on&&'wakeLock' in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}else if(!on&&lock){await lock.release();lock=null}}catch(e){}}
+
+/* ---------- timer ---------- */
+const running=()=>T.mode!=='idle';
+function addSession(o){D.sessions.push(Object.assign({id:uid(),u:now()},o));saveD()}
+function startWork(){
+  unlock();const d=S().work*60;
+  Object.assign(T,{mode:'work',start:now(),end:now()+d*1000,dur:d,paused:null,label:'',long:false});
+  saveT();wake(true);renderTimer();
+}
+function remaining(){return T.paused!=null?T.paused:Math.max(0,T.end-now())}
+function pause(){if(!running()||T.paused!=null)return;T.paused=T.end-now();saveT();renderTimer()}
+function resume(){if(T.paused==null)return;unlock();T.end=now()+T.paused;T.paused=null;saveT();renderTimer()}
+function stop(){
+  if(!running())return;
+  const el=Math.max(0,T.dur-remaining()/1000);
+  if(el>=(T.mode==='work'?60:20))addSession({type:T.mode,pid:T.pid,tid:T.tid,label:T.mode==='break'?T.label.trim():'',s:T.start,e:now(),sec:Math.round(el),done:0});
+  Object.assign(T,{mode:'idle',paused:null,label:'',end:0});saveT();wake(false);renderTimer();
+}
+function complete(){
+  const wasWork=T.mode==='work';
+  addSession({type:T.mode,pid:T.pid,tid:T.tid,label:wasWork?'':T.label.trim(),s:T.start,e:T.end,sec:T.dur,done:1});
+  if(now()-T.end<20000){chime(wasWork?'work':'break');try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}}
+  if(wasWork){
+    T.cycle=(T.cycle||0)+1;const long=T.cycle%S().every===0,d=(long?S().long:S().brk)*60;
+    Object.assign(T,{mode:'break',start:T.end,end:T.end+d*1000,dur:d,label:'',long,paused:null});
+  }else{Object.assign(T,{mode:'idle',label:'',paused:null,end:0});wake(false)}
+  saveT();renderTimer();
+}
+function tick(){let g=0;while(running()&&T.paused==null&&now()>=T.end&&g++<12)complete();paint()}
+
+let lastTxt='';
+function paint(){
+  const eink=S().eink;let rem=running()?remaining():S().work*60e3;
+  const sec=Math.ceil(rem/1000);const txt=eink?Math.ceil(sec/60)+' min':clock(sec);
+  if(txt!==lastTxt){$('#time').textContent=txt;document.title=(running()?txt+' · ':'')+'Pomo';lastTxt=txt}
+  const pct=running()?Math.min(100,(1-rem/(T.dur*1000))*100):0;
+  $('#bar i').style.width=(eink?Math.floor(pct/5)*5:pct)+'%';
+}
+function renderToday(){
+  const s=live(D.sessions).filter(x=>x.s>=dayStart()&&x.type==='work');
+  const n=s.filter(x=>x.done).length,sec=s.reduce((a,x)=>a+x.sec,0);
+  $('#today').textContent=n||sec?`Today · ${n} pomodoro${n===1?'':'s'} · ${hm(sec)}`:'Today · nothing yet';
+}
+function renderPick(){
+  const ps=projects();
+  if(T.pid&&!ps.some(p=>p.id===T.pid))T.pid='';
+  $('#selP').innerHTML='<option value="">No project</option>'+ps.map(p=>`<option value="${p.id}" ${p.id===T.pid?'selected':''}>${esc(p.n)}</option>`).join('');
+  const ts=T.pid?tasksOf(T.pid).filter(t=>!t.d):[];
+  if(T.tid&&!ts.some(t=>t.id===T.tid))T.tid='';
+  $('#selT').innerHTML='<option value="">No specific task</option>'+ts.map(t=>`<option value="${t.id}" ${t.id===T.tid?'selected':''}>${esc(t.n)}</option>`).join('');
+  $('#selT').disabled=!T.pid;
+}
+function recentBreaks(){
+  const seen=new Set(),out=[];
+  const pre=S().breaks.split(',').map(s=>s.trim()).filter(Boolean);
+  const rec=live(D.sessions).filter(x=>x.type==='break'&&x.label).sort((a,b)=>b.s-a.s).map(x=>x.label);
+  for(const l of [...pre,...rec]){const k=l.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(l)}if(out.length>=9)break}
+  return out;
+}
+function renderTimer(){
+  const m=T.mode;
+  $('#mode').textContent=m==='work'?(T.paused!=null?'Focus · paused':'Focus'):m==='break'?((T.long?'Long break':'Break')+(T.paused!=null?' · paused':'')):'Ready';
+  $('#brk').hidden=m!=='break';
+  if(m==='break'){$('#blabel').value=T.label;$('#bchips').innerHTML=recentBreaks().map(l=>`<button data-a="chip" data-l="${esc(l)}">${esc(l)}</button>`).join('')}
+  let c='';
+  if(m==='idle')c='<button class="p" data-a="start">Start focus</button>';
+  else c=(T.paused!=null?'<button class="p" data-a="resume">Resume</button>':'<button class="p" data-a="pause">Pause</button>')+`<button data-a="stop">${m==='break'?'Skip break':'Stop'}</button>`;
+  $('#ctl').innerHTML=c;
+  renderPick();renderToday();lastTxt='';paint();
+}
+
+/* ---------- projects ---------- */
+const openP=new Set();
+function secBy(filter){const m={};for(const s of live(D.sessions)){if(s.type!=='work')continue;if(!filter(s))continue;m['p'+s.pid]=(m['p'+s.pid]||0)+s.sec;m['t'+s.tid]=(m['t'+s.tid]||0)+s.sec}return m}
+function renderProj(){
+  const ps=projects(),tot=secBy(()=>true);
+  $('#pcount').textContent=`${ps.length}/${LIM_P}`;
+  $('#plist').innerHTML=ps.map(p=>{
+    const ts=tasksOf(p.id);
+    return `<details data-id="${p.id}" ${openP.has(p.id)?'open':''}><summary><b>${esc(p.n)}</b><span class="mute">${hm(tot['p'+p.id]||0)} · ${ts.length}/${LIM_T}</span></summary>
+      ${ts.map(t=>`<div class="t ${t.d?'d':''}"><button class="box" data-a="tdone" data-id="${t.id}" aria-label="Toggle done">${t.d?'■':'□'}</button><span class="n" data-a="trename" data-id="${t.id}">${esc(t.n)}</span><span class="mute">${hm(tot['t'+t.id]||0)}</span><button class="l" data-a="tdel" data-id="${t.id}" aria-label="Delete task">✕</button></div>`).join('')}
+      <form data-f="addtask" data-pid="${p.id}" class="row" style="margin:8px 0 4px"><input name="n" placeholder="${ts.length>=LIM_T?'Task limit reached':'New task'}" maxlength="60" autocomplete="off" ${ts.length>=LIM_T?'disabled':''}><button class="s" ${ts.length>=LIM_T?'disabled':''}>Add</button></form>
+      <div class="row" style="margin-bottom:10px"><button class="l" data-a="prename" data-id="${p.id}">Rename project</button><button class="l" data-a="pdel" data-id="${p.id}">Delete project</button></div>
+    </details>`}).join('')||'<p class="mute">No projects yet. Add one below.</p>';
+  const full=ps.length>=LIM_P,f=$('form[data-f=addproj]');
+  f.n.disabled=full;f.querySelector('button').disabled=full;f.n.placeholder=full?'Project limit reached (12)':'New project';
+}
+
+/* ---------- log ---------- */
+let range='today';
+function renderLog(){
+  $('#rng').innerHTML=[['today','Today'],['week','7 days'],['all','All']].map(([k,l])=>`<button class="${range===k?'p':''}" data-a="range" data-k="${k}">${l}</button>`).join('');
+  const from=range==='today'?dayStart():range==='week'?dayStart()-6*864e5:0;
+  const ss=live(D.sessions).filter(s=>s.s>=from);
+  const work=ss.filter(s=>s.type==='work'),brk=ss.filter(s=>s.type==='break');
+  const fsec=work.reduce((a,s)=>a+s.sec,0),bsec=brk.reduce((a,s)=>a+s.sec,0);
+  const byP={},byT={};
+  for(const s of work){const k=s.pid||'';(byP[k]=byP[k]||{sec:0,n:0}).sec+=s.sec;if(s.done)byP[k].n++;if(s.tid){byT[s.tid]=(byT[s.tid]||0)+s.sec}}
+  const plist=Object.entries(byP).sort((a,b)=>b[1].sec-a[1].sec);
+  let h=`<h2>Totals</h2><div class="sum"><span>Focus</span><b>${hm(fsec)} · ${work.filter(s=>s.done).length} pomodoro${work.filter(s=>s.done).length===1?'':'s'}</b></div><div class="sum"><span>Breaks</span><b>${hm(bsec)}</b></div>`;
+  h+='<h2>By project</h2>';
+  h+=plist.map(([pid,v])=>{
+    const tl=Object.entries(byT).filter(([tid])=>{const t=find(D.tasks,tid);return t&&t.p===pid}).sort((a,b)=>b[1]-a[1]);
+    const un=work.filter(s=>(s.pid||'')===pid&&!s.tid).reduce((a,s)=>a+s.sec,0);
+    return `<div class="sum"><b>${esc(pid?pname(pid):'No project')}</b><b>${hm(v.sec)}</b></div>`+tl.map(([tid,sec])=>`<div class="sum k"><span>${esc(tname(tid))}</span><span>${hm(sec)}</span></div>`).join('')+(tl.length&&un?`<div class="sum k"><span>(no specific task)</span><span>${hm(un)}</span></div>`:'');
+  }).join('')||'<p class="mute">Nothing logged in this period.</p>';
+  const bl={};for(const s of brk){const k=s.label||'Unnamed';(bl[k]=bl[k]||{sec:0,n:0});bl[k].sec+=s.sec;bl[k].n++}
+  const bls=Object.entries(bl).sort((a,b)=>b[1].n-a[1].n);
+  if(bls.length){h+='<h2>Breaks</h2>'+bls.map(([k,v])=>`<div class="sum"><span>${esc(k)}</span><span>${v.n}× · ${hm(v.sec)}</span></div>`).join('')}
+  const rec=[...ss].sort((a,b)=>b.s-a.s).slice(0,40);
+  if(rec.length){h+='<h2>Recent</h2>'+rec.map(s=>{
+    const d=new Date(s.s),tm=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),dt=range==='today'?'':d.toLocaleDateString([],{day:'numeric',month:'short'})+' ';
+    const what=s.type==='work'?esc(pname(s.pid))+(s.tid?' › '+esc(tname(s.tid)):''):'Break'+(s.label?' · '+esc(s.label):'');
+    return `<div class="t"><span class="n"><span class="mute">${dt}${tm}</span> ${what}</span><span class="mute">${hm(s.sec)}${s.done?'':' ·part'}</span><button class="l" data-a="sdel" data-id="${s.id}" aria-label="Delete entry">✕</button></div>`}).join('')}
+  $('#rep').innerHTML=h;
+}
+
+/* ---------- more ---------- */
+function renderMore(){
+  for(const el of document.querySelectorAll('[data-s]')){const v=S()[el.dataset.s];if(el.type==='checkbox')el.checked=!!v;else el.value=v}
+  const le=load('pomo.lastexport',0);$('#lastexp').textContent=le?'Last export: '+new Date(le).toLocaleString():'Not exported yet.';
+}
+function applyTheme(){document.documentElement.classList.toggle('eink',!!S().eink);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=S().eink?'#ffffff':'#ffffff'}
+const msg=t=>{$('#msg').textContent=t};
+
+/* ---------- sync ---------- */
+const payload=()=>JSON.stringify({app:'pomo',v:1,exported:now(),data:{projects:D.projects,tasks:D.tasks,sessions:D.sessions,settings:D.settings}});
+async function doExport(){
+  const txt=payload(),name=`pomo-sync-${new Date().toISOString().slice(0,10)}.json`;
+  const file=new File([txt],name,{type:'application/json'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Pomo sync'});save('pomo.lastexport',now());renderMore();msg('Exported.');return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  save('pomo.lastexport',now());renderMore();msg('Exported '+name);
+}
+function importText(t){
+  try{const j=JSON.parse(t);if(j.app!=='pomo'||!j.data)throw 0;const c=mergeIn(j.data);renderAll();msg(c?`Merged ${c} change${c===1?'':'s'}.`:'Already up to date.')}
+  catch(e){msg('That is not a Pomo sync file.')}
+}
+
+/* ---------- events ---------- */
+let tab='timer';
+function showTab(t){
+  tab=t;for(const s of ['timer','proj','log','more'])$('#v-'+s).hidden=s!==t;
+  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',b.dataset.tab===t);
+  if(t==='proj')renderProj();if(t==='log')renderLog();if(t==='more')renderMore();if(t==='timer')renderTimer();
+  window.scrollTo(0,0);
+}
+function renderAll(){applyTheme();showTab(tab)}
+const touch=o=>{o.u=now();saveD()};
+
+document.addEventListener('click',async e=>{
+  const tb=e.target.closest('nav button');if(tb){showTab(tb.dataset.tab);return}
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,id=b.dataset.id;
+  switch(a){
+    case 'start':startWork();break;
+    case 'pause':pause();break;
+    case 'resume':resume();break;
+    case 'stop':if(T.mode==='work'&&!confirm('Stop this focus session?'))break;stop();break;
+    case 'chip':T.label=b.dataset.l;$('#blabel').value=T.label;saveT();break;
+    case 'test':chime('work');break;
+    case 'range':range=b.dataset.k;renderLog();break;
+    case 'tdone':{const t=find(D.tasks,id);t.d=t.d?0:1;touch(t);renderProj();break}
+    case 'trename':{const t=find(D.tasks,id),n=prompt('Rename task',t.n);if(n&&n.trim()){t.n=n.trim().slice(0,60);touch(t);renderProj()}break}
+    case 'tdel':{const t=find(D.tasks,id);if(confirm(`Delete task "${t.n}"? Logged time stays in your history.`)){t.x=1;touch(t);renderProj()}break}
+    case 'prename':{const p=find(D.projects,id),n=prompt('Rename project',p.n);if(n&&n.trim()){p.n=n.trim().slice(0,40);touch(p);renderProj()}break}
+    case 'pdel':{const p=find(D.projects,id);if(confirm(`Delete project "${p.n}" and its tasks? Logged time stays in your history.`)){p.x=1;touch(p);for(const t of tasksOf(id)){t.x=1;touch(t)}renderProj()}break}
+    case 'sdel':{const s=find(D.sessions,id);if(confirm('Delete this log entry?')){s.x=1;touch(s);renderLog()}break}
+    case 'export':doExport();break;
+    case 'import':$('#file').click();break;
+    case 'copy':try{await navigator.clipboard.writeText(payload());msg('Sync text copied. Paste it on the other device.')}catch(err){msg('Could not copy. Use Export instead.')}break;
+    case 'paste':{let t='';try{t=await navigator.clipboard.readText()}catch(err){}if(!t)t=prompt('Paste sync text here')||'';if(t)importText(t);break}
+    case 'wipe':if(confirm('Erase ALL data on this device? Export first if you need it.')&&confirm('Really erase everything?')){D=blank();T=Object.assign(T,{mode:'idle',pid:'',tid:'',paused:null,cycle:0,label:''});saveD();saveT();renderAll();msg('Erased.')}break;
+  }
+});
+document.addEventListener('submit',e=>{
+  const f=e.target.closest('form[data-f]');if(!f)return;e.preventDefault();
+  const n=f.n.value.trim();if(!n)return;
+  if(f.dataset.f==='addproj'){if(projects().length>=LIM_P)return;const p={id:uid(),n:n.slice(0,40),c:now(),u:now()};D.projects.push(p);openP.clear();openP.add(p.id);saveD();renderProj()}
+  if(f.dataset.f==='addtask'){const pid=f.dataset.pid;if(tasksOf(pid).length>=LIM_T)return;D.tasks.push({id:uid(),p:pid,n:n.slice(0,60),c:now(),u:now(),d:0});openP.add(pid);saveD();renderProj();const nf=document.querySelector(`form[data-pid="${pid}"] input`);if(nf)nf.focus()}
+});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.tagName==='DETAILS'&&d.dataset.id){d.open?openP.add(d.dataset.id):openP.delete(d.dataset.id)}},true);
+$('#selP').addEventListener('change',e=>{T.pid=e.target.value;T.tid='';saveT();renderPick()});
+$('#selT').addEventListener('change',e=>{T.tid=e.target.value;saveT()});
+$('#blabel').addEventListener('input',e=>{T.label=e.target.value;saveT()});
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(f)importText(await f.text());e.target.value=''});
+document.addEventListener('change',e=>{
+  const el=e.target.closest('[data-s]');if(!el)return;const k=el.dataset.s;let v;
+  if(el.type==='checkbox')v=el.checked;
+  else if(el.type==='number'){v=Math.max(+el.min,Math.min(+el.max,Math.round(+el.value)||S()[k]));el.value=v}
+  else v=el.value;
+  D.settings.v[k]=v;D.settings.u=now();saveD();applyTheme();lastTxt='';paint();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(running())wake(true)}});
+window.addEventListener('pageshow',tick);
+for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,unlock,{once:true,passive:true});
+
+/* ---------- boot ---------- */
+applyTheme();showTab('timer');tick();setInterval(tick,1000);
+if(running())wake(true);
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__pomo={get D(){return D},get T(){return T},tick,mergeIn,payload};
+})();
+</script>
+</body>
+</html>
